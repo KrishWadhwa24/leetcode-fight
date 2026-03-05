@@ -1,0 +1,53 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: fight_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: fightuser
+      POSTGRES_PASSWORD: fightpass
+      POSTGRES_DB: fightroom
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: fight_redis
+    restart: always
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_data:/data
+
+  # Judge0 - code execution engine
+  judge0:
+    image: judge0/judge0:1.13.0
+    container_name: fight_judge0
+    restart: always
+    ports:
+      - "2358:2358"
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgres://fightuser:fightpass@postgres:5432/judge0
+    depends_on:
+      - postgres
+      - redis
+
+  judge0_worker:
+    image: judge0/judge0:1.13.0
+    container_name: fight_judge0_worker
+    restart: always
+    command: ["./scripts/workers"]
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgres://fightuser:fightpass@postgres:5432/judge0
+    depends_on:
+      - judge0
+
+volumes:
+  postgres_data:
+  redis_data:
